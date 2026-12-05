@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import { Server, LogOut, Download, ExternalLink } from 'lucide-react';
 import TunnelForm from '../components/TunnelForm';
+import AlamatModalButton from '../components/AlamatModalButton';
 
 interface MyTunnel {
   id: string;
@@ -75,7 +76,7 @@ export default function UserPortalPage() {
 
       <main className="max-w-5xl mx-auto px-6 py-8 space-y-8">
         <TunnelForm rootDomain={rootDomain} userId={userId} onSuccess={() => userId && loadUserTunnels(userId)} />
-
+        
         {myTunnels.length > 0 && (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
             <h2 className="font-semibold text-slate-800">Link e-Rapor Sekolah Anda</h2>
@@ -93,11 +94,13 @@ export default function UserPortalPage() {
                     <a href={`/api/download/${item.id}`} className="inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium px-4 py-2 rounded-lg">
                       <Download className="w-3.5 h-3.5" /> Download install.bat
                     </a>
+                    <AlamatModalButton />
                   </div>
                 );
               })}
             </div>
           </div>
+          
         )}
       </main>
     </div>
