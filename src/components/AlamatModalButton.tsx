@@ -95,25 +95,56 @@ export default function AlamatModalButton() {
         const nisn = cleanId(getCol('NISN'));
         const nipd = cleanId(getCol('NIPD'));
         const jalan = getCol('Alamat Jalan');
-        const rt = getCol('RT');
-        const rw = getCol('RW');
-        const dusun = getCol('Dusun');
+        const dusun = getCol('Dusun').replace(/^dusun\s+/i, '').trim();
+        const rt = cleanId(getCol('RT'));
+        const rw = cleanId(getCol('RW'));
         const kelurahan = getCol('Kelurahan');
         const kecamatan = getCol('Kecamatan');
+        const kabupaten = getCol('Kabupaten') || getCol('Kabupaten/Kota') || getCol('Kota');
         const kodePos = cleanId(getCol('Kode Pos'));
 
-        if (!jalan && !kelurahan) return;
+        if (!jalan && !dusun && !kelurahan) return;
 
+        // 1. Format RT/RW menjadi 2 digit (misal: RT 01/RW 02)
+        const cleanRtRw =
+          rt || rw
+            ? `RT ${(rt || '0').padStart(2, '0')}/RW ${(rw || '0').padStart(2, '0')}`
+            : '';
+
+        // 2. Bersihkan awalan ganda pada Kelurahan/Desa
+        const strippedKel = kelurahan
+          .replace(/^(desa\/kel\.?|desa|kelurahan|kel\.?)\s*/i, '')
+          .trim();
+        const cleanKel = strippedKel ? `Kel. ${strippedKel}` : '';
+
+        // 3. Bersihkan awalan ganda pada Kecamatan (Anti "Kec. Kec.")
+        const strippedKec = kecamatan
+          .replace(/^(kecamatan|kec\.?)\s*/i, '')
+          .trim();
+        const cleanKec = strippedKec ? `Kec. ${strippedKec}` : '';
+
+        // 4. Tentukan Kabupaten/Kota (dari Excel jika ada, atau otomatis dari Kecamatan)
+        const cleanKab = kabupaten
+          ? kabupaten
+          : /singaparna|sukarame|leuwisari|sariwangi|padakembang|cisayong|rajapolah|ciawi|manonjaya|cineam/i.test(strippedKec)
+          ? 'Kab. Tasikmalaya'
+          : strippedKec
+          ? 'Kota Tasikmalaya'
+          : '';
+
+        // 5. Susun urutan lengkap: Jalan -> Dusun -> RT/RW -> Kel. -> Kec. -> Kota/Kab -> Kode Pos
         const fullAddress = [
           jalan,
-          rt || rw ? `RT ${rt || '00'}/RW ${rw || '00'}` : '',
-          dusun ? `Dusun ${dusun}` : '',
-          kelurahan ? `Desa/Kel. ${kelurahan}` : '',
-          kecamatan ? `Kec. ${kecamatan}` : '',
+          dusun,
+          cleanRtRw,
+          cleanKel,
+          cleanKec,
+          cleanKab,
           kodePos,
         ]
           .filter(Boolean)
           .join(', ');
+
 
         if (nisn) excelByNisn.set(nisn, fullAddress);
         if (nipd) excelByNis.set(nipd, fullAddress);

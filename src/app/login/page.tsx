@@ -29,7 +29,7 @@ export default function UserLoginPage() {
       if (error) {
         alert(error.message);
       } else {
-        router.push('/');
+        router.push('/users');
         router.refresh();
       }
     } finally {

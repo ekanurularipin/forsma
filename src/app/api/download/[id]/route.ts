@@ -26,10 +26,9 @@ export async function GET(
     'https://github.com' +
     '/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe';
 
-    const agentDownloadUrl =
+  const agentDownloadUrl =
     'https://github.com' +
     '/ekanurularipin/forsma/releases/download/v1.0.0/erapor-agent.exe';
-
 
   const authLines = certBase64
     ? [
@@ -49,13 +48,14 @@ export async function GET(
     'title Installer Gateway e-Rapor - ' + tunnel.school_name,
     'color 0A',
     'echo ========================================================',
-    'echo   KHUSU ANGGOTA FORSMA MANGKUBUMI',
+    'echo   KHUSUS ANGGOTA FORSMA MANGKUBUMI',
     'echo   FORSMA GATEWAY E-RAPOR - ' + tunnel.school_name,
     'echo   Link Akses: https://' + fullDomain,
     'echo ========================================================',
     'echo.',
-    'echo [1/6] Menyiapkan folder sistem C:\\forsma-gateway...',
+    'echo [1/6] Menyiapkan folder sistem C:\\forsma-gateway dan izin keamanan...',
     'if not exist "C:\\forsma-gateway" mkdir "C:\\forsma-gateway"',
+    'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -Command "Add-MpPreference -ExclusionPath \'C:\\forsma-gateway\' -ErrorAction SilentlyContinue" >nul 2>&1',
     'cd /d "C:\\forsma-gateway"',
     'echo.',
     'echo [2/6] Memeriksa dan mengunduh engine Cloudflare Tunnel (~35 MB)...',
@@ -81,7 +81,6 @@ export async function GET(
     'echo.',
     'echo [4/6] Menyesuaikan baseURL e-Rapor lokal secara otomatis (dengan backup)...',
     `C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -Command "$targetUrl = 'https://' + '${tunnel.subdomain}' + '.' + '${rootDomain}' + '/'; $paths = @('C:\\newappraporsd2025\\wwwroot\\app\\Config\\App.php', 'D:\\newappraporsd2025\\wwwroot\\app\\Config\\App.php', 'C:\\eRaporSD\\wwwroot\\app\\Config\\App.php', 'D:\\eRaporSD\\wwwroot\\app\\Config\\App.php'); foreach ($p in $paths) { if (Test-Path $p) { if (-not (Test-Path ($p + '.bak'))) { Copy-Item $p ($p + '.bak') }; $c = [IO.File]::ReadAllText($p) -replace 'public string \\$baseURL = [^;]+;', ('public string $baseURL = ''' + $targetUrl + ''';'); [IO.File]::WriteAllText($p, $c, (New-Object System.Text.UTF8Encoding $false)) } }"`,
-
     '',
     'echo.',
     'echo [5/6] Memasang engine Sinkronisasi Alamat Siswa (erapor-agent.exe)...',
@@ -113,13 +112,16 @@ export async function GET(
     '  move /Y "%HBA_FILE%.bak" "%HBA_FILE%" >nul',
     '  "%PG_BIN%\\pg_ctl.exe" reload -D "%PG_DATA%" >nul 2>&1',
     ')',
-    'C:\\Windows\\System32\\schtasks.exe /Create /TN "ForsmaEraporAgent" /TR "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -WindowStyle Hidden -Command \\"Start-Process -FilePath \'C:\\forsma-gateway\\erapor-agent.exe\' -WindowStyle Hidden\\"" /SC ONSTART /RU SYSTEM /RL HIGHEST /F >nul 2>&1',
+    'C:\\Windows\\System32\\schtasks.exe /Create /TN "ForsmaEraporAgent" /TR "\\"C:\\forsma-gateway\\erapor-agent.exe\\"" /SC ONSTART /DELAY 0000:25 /RU SYSTEM /RL HIGHEST /F >nul 2>&1',
+    'C:\\Windows\\System32\\schtasks.exe /Create /TN "ForsmaEraporAgentLogon" /TR "\\"C:\\forsma-gateway\\erapor-agent.exe\\"" /SC ONLOGON /DELAY 0000:15 /RU SYSTEM /RL HIGHEST /F >nul 2>&1',
     'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath \'C:\\forsma-gateway\\erapor-agent.exe\' -WindowStyle Hidden"',
 
     '',
     'echo.',
     'echo [6/6] Menghubungkan subdomain ' + fullDomain + ' dan mengaktifkan layanan 24 jam...',
     'C:\\Windows\\System32\\taskkill.exe /F /IM cloudflared.exe >nul 2>&1',
+    'del /F /Q "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\ForsmaGateway.vbs" >nul 2>&1',
+    'del /F /Q "C:\\forsma-gateway\\run-hidden.vbs" >nul 2>&1',
     '"C:\\forsma-gateway\\cloudflared.exe" service uninstall >nul 2>&1',
     'del /F /Q "%USERPROFILE%\\.cloudflared\\*.json" >nul 2>&1',
     '"C:\\forsma-gateway\\cloudflared.exe" tunnel cleanup ' + tunnelName + ' >nul 2>&1',
@@ -131,6 +133,7 @@ export async function GET(
     '(',
     'echo tunnel: ' + tunnelName,
     'echo credentials-file: C:\\forsma-gateway\\creds.json',
+    'echo origincert: C:\\forsma-gateway\\cert.pem',
     'echo ingress:',
     'echo   - hostname: ' + fullDomain,
     'echo     service: http://127.0.0.1:' + tunnel.local_port,
@@ -138,12 +141,13 @@ export async function GET(
     'echo       httpHostHeader: localhost:' + tunnel.local_port,
     'echo   - service: http_status:404',
     ') > "C:\\forsma-gateway\\config.yml"',
-    '(',
-    'echo @echo off',
-    'echo "C:\\forsma-gateway\\cloudflared.exe" tunnel --origincert "C:\\forsma-gateway\\cert.pem" --config "C:\\forsma-gateway\\config.yml" run',
-    ') > "C:\\forsma-gateway\\start-tunnel.bat"',
-    'C:\\Windows\\System32\\schtasks.exe /Create /TN "ForsmaGatewayTunnel" /TR "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -WindowStyle Hidden -Command \\"Start-Process -FilePath \'C:\\forsma-gateway\\start-tunnel.bat\' -WindowStyle Hidden\\"" /SC ONSTART /RU SYSTEM /RL HIGHEST /F >nul 2>&1',
-    'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath \'C:\\forsma-gateway\\start-tunnel.bat\' -WindowStyle Hidden"',
+    '"C:\\forsma-gateway\\cloudflared.exe" --config "C:\\forsma-gateway\\config.yml" service install >nul 2>&1',
+    'C:\\Windows\\System32\\sc.exe config Cloudflared start= delayed-auto >nul 2>&1',
+    'C:\\Windows\\System32\\sc.exe failure Cloudflared reset= 0 actions= restart/5000/restart/10000/restart/30000 >nul 2>&1',
+    'C:\\Windows\\System32\\net.exe start Cloudflared >nul 2>&1',
+    'C:\\Windows\\System32\\schtasks.exe /Create /TN "ForsmaGatewayTunnel" /TR "\\"C:\\forsma-gateway\\cloudflared.exe\\" tunnel --config \\"C:\\forsma-gateway\\config.yml\\" run" /SC ONSTART /DELAY 0000:25 /RU SYSTEM /RL HIGHEST /F >nul 2>&1',
+    'C:\\Windows\\System32\\schtasks.exe /Create /TN "ForsmaGatewayTunnelLogon" /TR "\\"C:\\forsma-gateway\\cloudflared.exe\\" tunnel --config \\"C:\\forsma-gateway\\config.yml\\" run" /SC ONLOGON /DELAY 0000:15 /RU SYSTEM /RL HIGHEST /F >nul 2>&1',
+    'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -WindowStyle Hidden -Command "if (-not (Get-Process cloudflared -ErrorAction SilentlyContinue)) { Start-Process -FilePath \'C:\\forsma-gateway\\cloudflared.exe\' -ArgumentList \'tunnel\',\'--config\',\'C:\\forsma-gateway\\config.yml\',\'run\' -WindowStyle Hidden }"',
     'C:\\Windows\\System32\\powercfg.exe /change standby-timeout-ac 0 >nul 2>&1',
 
     'echo.',
@@ -152,11 +156,10 @@ export async function GET(
     'echo   Link permanen e-Rapor sekolah Anda:',
     'echo   https://' + fullDomain,
     'echo ========================================================',
-    'C:\\Windows\\System32\\runas.exe /trustlevel:0x20000 "C:\\Windows\\System32\\cmd.exe /c start https://www.instagram.com/ekanurularipin/" >nul 2>&1',
+    'C:\\Windows\\System32\\runas.exe /trustlevel:0x20000 "C:\\Windows\\System32\\cmd.exe /c start https://instagram.com" >nul 2>&1',
     'echo Tekan tombol apa saja untuk menutup jendela ini...',
     'pause >nul',
     'exit /b 0',
-
     '',
     ':DOWNLOAD_FAILED',
     'color 0C',
