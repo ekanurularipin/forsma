@@ -22,26 +22,26 @@ export async function GET(
   const fullDomain = `${tunnel.subdomain}.${rootDomain}`;
   const tunnelName = `forsma-${tunnel.subdomain}`;
 
-  const shortcutPsScript = `
+    const shortcutPsScript = `
     $ws = New-Object -ComObject WScript.Shell
     $userStartup = [Environment]::GetFolderPath('Startup')
     $s1 = $ws.CreateShortcut("$userStartup\\ForsmaGateway.lnk")
-    $s1.TargetPath = 'C:\\forsma-gateway\\cloudflared.exe'
-    $s1.Arguments = 'tunnel --config C:\\forsma-gateway\\config.yml run'
+    $s1.TargetPath = 'C:\\Windows\\System32\\conhost.exe'
+    $s1.Arguments = '--headless "C:\\forsma-gateway\\cloudflared.exe" tunnel --config "C:\\forsma-gateway\\config.yml" run'
     $s1.WorkingDirectory = 'C:\\forsma-gateway'
     $s1.WindowStyle = 7
     $s1.Save()
     $s2 = $ws.CreateShortcut("$userStartup\\ForsmaAgent.lnk")
-    $s2.TargetPath = 'C:\\forsma-gateway\\erapor-agent.exe'
+    $s2.TargetPath = 'C:\\Windows\\System32\\conhost.exe'
+    $s2.Arguments = '--headless "C:\\forsma-gateway\\erapor-agent.exe"'
     $s2.WorkingDirectory = 'C:\\forsma-gateway'
     $s2.WindowStyle = 7
     $s2.Save()
-    try {
-      Copy-Item "$userStartup\\ForsmaGateway.lnk" 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\ForsmaGateway.lnk' -Force -ErrorAction Stop
-      Copy-Item "$userStartup\\ForsmaAgent.lnk" 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\ForsmaAgent.lnk' -Force -ErrorAction Stop
-    } catch {}
+    Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'ForsmaGateway' -Value 'C:\\Windows\\System32\\conhost.exe --headless "C:\\forsma-gateway\\cloudflared.exe" tunnel --config "C:\\forsma-gateway\\config.yml" run' -Force
+    Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' -Name 'ForsmaAgent' -Value 'C:\\Windows\\System32\\conhost.exe --headless "C:\\forsma-gateway\\erapor-agent.exe"' -Force
   `;
   const shortcutPsBase64 = Buffer.from(shortcutPsScript, 'utf16le').toString('base64');
+
 
 
 
