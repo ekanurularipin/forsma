@@ -22,6 +22,23 @@ export async function GET(
   const fullDomain = `${tunnel.subdomain}.${rootDomain}`;
   const tunnelName = `forsma-${tunnel.subdomain}`;
 
+  const shortcutPsScript = `
+    $ws = New-Object -ComObject WScript.Shell
+    $s1 = $ws.CreateShortcut('C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\ForsmaGateway.lnk')
+    $s1.TargetPath = 'C:\\forsma-gateway\\cloudflared.exe'
+    $s1.Arguments = 'tunnel --config C:\\forsma-gateway\\config.yml run'
+    $s1.WorkingDirectory = 'C:\\forsma-gateway'
+    $s1.WindowStyle = 7
+    $s1.Save()
+    $s2 = $ws.CreateShortcut('C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\ForsmaAgent.lnk')
+    $s2.TargetPath = 'C:\\forsma-gateway\\erapor-agent.exe'
+    $s2.WorkingDirectory = 'C:\\forsma-gateway'
+    $s2.WindowStyle = 7
+    $s2.Save()
+    `;
+  const shortcutPsBase64 = Buffer.from(shortcutPsScript, 'utf16le').toString('base64');
+
+
   const cfDownloadUrl =
     'https://github.com' +
     '/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe';
@@ -142,21 +159,7 @@ export async function GET(
     'echo       httpHostHeader: localhost:' + tunnel.local_port,
     'echo   - service: http_status:404',
     ') > "C:\\forsma-gateway\\config.yml"',
-        '(',
-    'echo $ws = New-Object -ComObject WScript.Shell',
-    'echo $s1 = $ws.CreateShortcut("C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\ForsmaGateway.lnk")',
-    'echo $s1.TargetPath = "C:\\forsma-gateway\\cloudflared.exe"',
-    'echo $s1.Arguments = "tunnel --config C:\\forsma-gateway\\config.yml run"',
-    'echo $s1.WorkingDirectory = "C:\\forsma-gateway"',
-    'echo $s1.WindowStyle = 7',
-    'echo $s1.Save()',
-    'echo $s2 = $ws.CreateShortcut("C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\ForsmaAgent.lnk")',
-    'echo $s2.TargetPath = "C:\\forsma-gateway\\erapor-agent.exe"',
-    'echo $s2.WorkingDirectory = "C:\\forsma-gateway"',
-    'echo $s2.WindowStyle = 7',
-    'echo $s2.Save()',
-    ') > "C:\\forsma-gateway\\buat-startup.ps1"',
-    'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\\forsma-gateway\\buat-startup.ps1"',
+    `C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -EncodedCommand ${shortcutPsBase64}`,
     'C:\\Windows\\System32\\reg.exe add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power" /v HiberbootEnabled /t REG_DWORD /d 0 /f >nul 2>&1',
     'start /min "" "C:\\forsma-gateway\\cloudflared.exe" tunnel --config "C:\\forsma-gateway\\config.yml" run',
     'C:\\Windows\\System32\\powercfg.exe /change standby-timeout-ac 0 >nul 2>&1',
