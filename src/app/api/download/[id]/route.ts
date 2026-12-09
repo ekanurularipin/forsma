@@ -24,19 +24,25 @@ export async function GET(
 
   const shortcutPsScript = `
     $ws = New-Object -ComObject WScript.Shell
-    $s1 = $ws.CreateShortcut('C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\ForsmaGateway.lnk')
+    $userStartup = [Environment]::GetFolderPath('Startup')
+    $s1 = $ws.CreateShortcut("$userStartup\\ForsmaGateway.lnk")
     $s1.TargetPath = 'C:\\forsma-gateway\\cloudflared.exe'
     $s1.Arguments = 'tunnel --config C:\\forsma-gateway\\config.yml run'
     $s1.WorkingDirectory = 'C:\\forsma-gateway'
     $s1.WindowStyle = 7
     $s1.Save()
-    $s2 = $ws.CreateShortcut('C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\ForsmaAgent.lnk')
+    $s2 = $ws.CreateShortcut("$userStartup\\ForsmaAgent.lnk")
     $s2.TargetPath = 'C:\\forsma-gateway\\erapor-agent.exe'
     $s2.WorkingDirectory = 'C:\\forsma-gateway'
     $s2.WindowStyle = 7
     $s2.Save()
-    `;
+    try {
+      Copy-Item "$userStartup\\ForsmaGateway.lnk" 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\ForsmaGateway.lnk' -Force -ErrorAction Stop
+      Copy-Item "$userStartup\\ForsmaAgent.lnk" 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\ForsmaAgent.lnk' -Force -ErrorAction Stop
+    } catch {}
+  `;
   const shortcutPsBase64 = Buffer.from(shortcutPsScript, 'utf16le').toString('base64');
+
 
 
   const cfDownloadUrl =
